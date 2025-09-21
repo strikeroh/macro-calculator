@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Macro Calculator — PWA</title>
+  <meta name="theme-color" content="#16a34a" />
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <style>
+    :root { --bg:#0f172a; --card:#111827; --muted:#9ca3af; --text:#e5e7eb; --accent:#22c55e; --red:#ef4444; --blue:#60a5fa; }
+    html,body{height:100%;}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;background:linear-gradient(180deg,#0b1220,#0f172a 30%);color:var(--text);} 
+    .container{max-width:1120px;margin:20px auto;padding:16px;}
+    .card{background:linear-gradient(180deg,#0f172a,#0b1220);border:1px solid #1f2937;border-radius:16px;box-shadow:0 10px 24px rgba(0,0,0,.35);} .pad{padding:18px;}
+    h1{font-size:clamp(20px,3vw,32px);margin:0 0 6px}
+    p.sub{color:var(--muted);margin:0 0 12px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 220px}
+    label{display:block;font-weight:600;margin:10px 0 6px}
+    input,select,button,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #243042;background:#0b1220;color:var(--text);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:#334155;box-shadow:0 0 0 2px rgba(96,165,250,.15)}
+    button{cursor:pointer;background:linear-gradient(180deg,#16a34a,#16a94a);border:1px solid #14532d;font-weight:700}
+    button[disabled]{opacity:.6;cursor:not-allowed}
+    .btn-secondary{background:linear-gradient(180deg,#1f2937,#111827);border-color:#334155}
+    .btn-danger{background:linear-gradient(180deg,#b91c1c,#991b1b);border-color:#7f1d1d}
+    .pill{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #1f2937;border-radius:9999px;padding:4px 10px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+    .span-12{grid-column:span 12}
+    .span-6{grid-column:span 12}
+    @media(min-width:900px){.span-6{grid-column:span 6}}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #1f2937;text-align:left}
+    th{color:#cbd5e1;background:#0b1220;position:sticky;top:0}
+    tfoot td{font-weight:800}
+    .muted{color:var(--muted)} .small{font-size:12px;color:var(--muted)} .inline{display:inline-flex;gap:8px;align-items:center}
+    .results{max-height:220px;overflow:auto;border:1px solid #1f2937;border-radius:10px}
+    .result-item{padding:10px 12px;border-bottom:1px solid #1f2937;cursor:pointer}
+    .result-item:hover{background:#0f172a}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#0b1220;border:1px solid #1f2937;color:#cbd5e1;font-size:12px}
+    .notice{border-left:4px solid var(--blue);background:rgba(96,165,250,.08);padding:10px;border-radius:10px}
+    .footer{color:#94a3b8;font-size:12px;margin-top:16px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card pad">
+      <h1>Macro Calculator</h1>
+      <p class="sub">Search foods live from <strong>OpenFoodFacts</strong>, enter your quantity, and log your meal. Totals + daily goals update automatically. You can also scan a <strong>barcode</strong> and save/reuse <strong>meal templates</strong>.</p>
+      <div class="notice small">No API key needed. Data comes from OpenFoodFacts (per 100g or per serving when available). Accuracy depends on product labels in their database.</div>
+    </div>
+
+    <!-- Goals Card -->
+    <div class="card pad" style="margin-top:12px">
+      <h2 style="margin:0 0 8px">Daily Macro Goals</h2>
+      <div class="row">
+        <div class="col"><label>Calories</label><input id="goalCal" type="number" placeholder="kcal" /></div>
+        <div class="col"><label>Protein (g)</label><input id="goalPro" type="number" /></div>
+        <div class="col"><label>Carbs (g)</label><input id="goalCarb" type="number" /></div>
+        <div class="col"><label>Fat (g)</label><input id="goalFat" type="number" /></div>
+        <div class="col"><label>Fiber (g)</label><input id="goalFib" type="number" /></div>
+        <div class="col"><label>Sugar (g)</label><input id="goalSug" type="number" /></div>
+      </div>
+      <button id="saveGoals" style="margin-top:10px">Save Goals</button>
+      <div id="goalStatus" class="small muted" style="margin-top:6px"></div>
+    </div>
+
+    <!-- Search + Select -->
+    <div class="card pad" style="margin-top:12px">
+      <div class="grid">
+        <div class="span-6">
+          <label for="search">Search food (brand or generic)</label>
+          <input id="search" placeholder="e.g., chicken breast, rice, yogurt 2%..." autocomplete="off" />
+          <div id="results" class="results" style="display:none"></div>
+        </div>
+        <div class="span-6">
+          <label>Selected food</label>
+          <div id="selected" class="pill">Nothing selected yet</div>
+          <div class="row" style="margin-top:8px">
+            <div class="col">
+              <label for="unit">Unit</label>
+              <select id="unit">
+                <option value="g">grams (g)</option>
+                <option value="oz">ounces (oz)</option>
+                <option value="serving">servings</option>
+              </select>
+            </div>
+            <div class="col">
+              <label for="qty">Quantity</label>
+              <input id="qty" type="number" step="0.01" min="0" placeholder="e.g., 150" />
+            </div>
+            <div class="col">
+              <label for="meal">Meal</label>
+              <select id="meal">
+                <option value="Breakfast">Breakfast</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Dinner">Dinner</option>
+                <option value="Snack" selected>Snack</option>
+              </select>
+            </div>
+            <div class="col">
+              <label>&nbsp;</label>
+              <button id="add" disabled>Add to log</button>
+            </div>
+          </div>
+          <div id="baseInfo" class="small muted" style="margin-top:6px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions + Log -->
+    <div class="card pad" style="margin-top:12px">
+      <div class="row">
+        <div class="col"><button class="btn-secondary" id="exportCsv">Export CSV</button></div>
+        <div class="col"><button class="btn-secondary" id="addCustomBtn">Add custom food</button></div>
+        <div class="col"><button class="btn-secondary" id="scanBarcodeBtn">Scan barcode</button></div>
+        <div class="col"><button class="btn-secondary" id="templatesBtn">Templates</button></div>
+        <div class="col"><button class="btn-danger" id="clearAll">Clear log</button></div>
+      </div>
+      <div class="small muted" style="margin-top:6px">Tip: Click any row to edit, or the ✖ to delete. Use <strong>Scan barcode</strong> to fetch by UPC/EAN, and <strong>Templates</strong> to save reusable meals.</div>
+      <div style="overflow:auto; max-height:56vh; margin-top:8px">
+        <table id="logTable">
+          <thead>
+            <tr>
+              <th style="min-width:220px">Food</th>
+              <th>Meal</th>
+              <th>Qty</th>
+              <th>Unit</th>
+              <th>Calories</th>
+              <th>Protein (g)</th>
+              <th>Carbs (g)</th>
+              <th>Fat (g)</th>
+              <th>Fiber (g)</th>
+              <th>Sugar (g)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+          <tfoot>
+            <tr>
+              <td><strong>Totals</strong></td>
+              <td></td>
+              <td></td>
+              <td id="tCal">0</td>
+              <td id="tPro">0</td>
+              <td id="tCarb">0</td>
+              <td id="tFat">0</td>
+              <td id="tFib">0</td>
+              <td id="tSug">0</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+        <div id="mealSubtotals" class="small" style="margin-top:10px"></div>
+      </div>
+      <div id="goalsWrap" style="margin-top:14px"></div>
+      <div class="footer">Data source: <a href="https://world.openfoodfacts.org/" target="_blank">OpenFoodFacts</a>.</div>
+    </div>
+  </div>
+
+  <!-- Barcode overlay -->
+  <div id="barcodeOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9999;align-items:center;justify-content:center;flex-direction:column">
+    <div class="card pad" style="max-width:720px;width:92%">
+      <h2 style="margin-top:0">Scan Barcode</h2>
+      <div class="small muted" style="margin-bottom:8px">Point your camera at the barcode. We’ll look it up on OpenFoodFacts by code.</div>
+      <div id="scanner" style="position:relative;overflow:hidden;border:1px solid #1f2937;border-radius:12px;height:340px"></div>
+      <div class="row" style="margin-top:10px">
+        <div class="col"><button class="btn-secondary" id="closeScan">Close</button></div>
+      </div>
+      <div class="small muted" id="scanStatus" style="margin-top:6px"></div>
+    </div>
+  </div>
+
+  <!-- Templates modal -->
+  <div id="tplModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9999;align-items:center;justify-content:center">
+    <div class="card pad" style="max-width:720px;width:92%">
+      <h2 style="margin-top:0">Meal Templates</h2>
+      <div class="row">
+        <div class="col"><button class="btn-secondary" id="saveAsTemplateBtn">Save current log as template</button></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="col">
+          <label for="tplSelect">Saved templates</label>
+          <select id="tplSelect"></select>
+        </div>
+        <div class="col"><button class="btn-secondary" id="applyTemplateBtn">Apply selected</button></div>
+        <div class="col"><button class="btn-danger" id="deleteTemplateBtn">Delete selected</button></div>
+      </div>
+      <div class="small muted" style="margin-top:8px">Templates are stored locally in your browser.</div>
+      <div class="row" style="margin-top:10px"><div class="col"><button class="btn-secondary" id="closeTpl">Close</button></div></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/@ericblade/quagga2@1.2.6/dist/quagga.js"></script>
+  <script>
+  // ===== Shortcuts & Globals
+  const $ = sel => document.querySelector(sel);
+  const resultsEl = $('#results');
+  const searchEl = $('#search');
+  const selectedEl = $('#selected');
+  const baseInfoEl = $('#baseInfo');
+  const unitEl = $('#unit');
+  const qtyEl = $('#qty');
+  const addBtn = $('#add');
+  const logBody = document.querySelector('#logBody');
+  const totals = { cal: $('#tCal'), pro: $('#tPro'), carb: $('#tCarb'), fat: $('#tFat'), fib: $('#tFib'), sug: $('#tSug') };
+  const goalsWrap = $('#goalsWrap');
+  const mealEl = document.getElementById('meal');
+
+  let currentFood = null;
+  let log = JSON.parse(localStorage.getItem('macroLog')||'[]');
+  let goals = JSON.parse(localStorage.getItem('macroGoals')||'{}');
+  let templates = JSON.parse(localStorage.getItem('macroTemplates')||'[]');
+
+  // ===== Utilities
+  function fmt(n){ return (Math.round(n*100)/100).toString(); }
+  function toNumber(x){ const n = Number(x); return isFinite(n)? n : 0; }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])); }
+  function pickNumber(n){ return (n===undefined||n===null||n==='') ? null : Number(n); }
+  function parseServingGrams(product){
+    const ss = product.serving_size || product.serving_quantity; if(!ss) return null;
+    const m = String(ss).match(/(\d+[\.,]?\d*)\s*(g|grams?)\b/i) || String(ss).match(/\((\d+[\.,]?\d*)\s*g\)/i);
+    if(m){ return toNumber(m[1].replace(',','.')); }
+    return null;
+  }
+  function normalizeProduct(p){
+    const n = p.nutriments || {};
+    const per100 = {
+      kcal: pickNumber(n['energy-kcal_100g']) ?? (pickNumber(n['energy_100g']) ? pickNumber(n['energy_100g'])/4.184 : null),
+      protein: pickNumber(n['proteins_100g']), carbs: pickNumber(n['carbohydrates_100g']), fat: pickNumber(n['fat_100g']),
+      fiber: pickNumber(n['fiber_100g']), sugar: pickNumber(n['sugars_100g'])
+    };
+    const perServ = {
+      kcal: pickNumber(n['energy-kcal_serving']) ?? (pickNumber(n['energy_serving']) ? pickNumber(n['energy_serving'])/4.184 : null),
+      protein: pickNumber(n['proteins_serving']), carbs: pickNumber(n['carbohydrates_serving']), fat: pickNumber(n['fat_serving']),
+      fiber: pickNumber(n['fiber_serving']), sugar: pickNumber(n['sugars_serving'])
+    };
+    return { id: p.id || p._id || p.code || Math.random().toString(36).slice(2), name: p.product_name || p.generic_name || p.brands || 'Unnamed food', brand: p.brands || '', serving_size: p.serving_size || '', serving_g: parseServingGrams(p), per100, perServ };
+  }
+  function selectionSummary(f){
+    const parts = [];
+    if(f.brand) parts.push(`<span class="badge">${escapeHtml(f.brand)}</span>`);
+    if(f.serving_size) parts.push(`<span class="badge">serving: ${escapeHtml(f.serving_size)}</span>`);
+    const has100 = Object.values(f.per100).some(v=>v!=null);
+    const hasServ = Object.values(f.perServ).some(v=>v!=null);
+    parts.push(`<span class="badge">per 100g: ${has100? '✔' : '—'}</span>`);
+    parts.push(`<span class="badge">per serving: ${hasServ? '✔' : '—'}</span>`);
+    return parts.join(' ');
+  }
+  function infoLine(p){
+    const k100 = p.per100.kcal!=null? `${fmt(p.per100.kcal)} kcal/100g` : 'kcal/100g —';
+    const kServ = p.perServ.kcal!=null? `${fmt(p.perServ.kcal)} kcal/serv` : 'kcal/serv —';
+    const svG = p.serving_g? `${p.serving_g} g/serv` : 'serving size unknown';
+    return `${k100} • ${kServ} • ${svG}`;
+  }
+
+  // ===== Search (OpenFoodFacts)
+  let searchTimer;
+  searchEl.addEventListener('input', ()=>{
+    const q = searchEl.value.trim(); resultsEl.style.display = q? 'block':'none';
+    if(!q){ resultsEl.innerHTML=''; return; }
+    clearTimeout(searchTimer); searchTimer = setTimeout(()=> doSearch(q), 280);
+  });
+  async function doSearch(q){
+    const url = new URL('https://world.openfoodfacts.org/api/v2/search');
+    url.searchParams.set('page_size', '20');
+    url.searchParams.set('fields', [
+      'code','product_name','brands','serving_size','serving_quantity',
+      'nutriments.energy-kcal_100g','nutriments.energy_100g','nutriments.energy-kcal_serving','nutriments.energy_serving',
+      'nutriments.proteins_100g','nutriments.carbohydrates_100g','nutriments.fat_100g','nutriments.fiber_100g','nutriments.sugars_100g',
+      'nutriments.proteins_serving','nutriments.carbohydrates_serving','nutriments.fat_serving','nutriments.fiber_serving','nutriments.sugars_serving'
+    ].join(','));
+    url.searchParams.set('search_simple', '1'); url.searchParams.set('json', '1'); url.searchParams.set('q', q);
+    resultsEl.innerHTML = '<div class="result-item">Searching…</div>';
+    try{ const res = await fetch(url.toString()); const data = await res.json();
+      const products = (data.products||[]).map(normalizeProduct).filter(p=>p.name);
+      if(products.length===0){ resultsEl.innerHTML = '<div class="result-item">No matches. Try different keywords.</div>'; return; }
+      resultsEl.innerHTML = products.map(p=>{
+        const sub = [p.brand, p.serving_size].filter(Boolean).join(' • ');
+        return `<div class="result-item"><div><strong>${escapeHtml(p.name)}</strong></div><div class="small muted">${escapeHtml(sub)}</div></div>`;
+      }).join('');
+      Array.from(resultsEl.querySelectorAll('.result-item')).forEach((el,i)=>{
+        el.addEventListener('click', ()=>{
+          const p = products[i];
+          currentFood = p;
+          selectedEl.innerHTML = `${escapeHtml(p.name)} ${selectionSummary(p)}`;
+          const info = document.getElementById('baseInfo'); if(info) info.textContent = infoLine(p);
+          addBtn.disabled = false;
+          resultsEl.style.display='none';
+        });
+      });
+    }catch(err){
+      console.error(err);
+      resultsEl.innerHTML = `<div class="result-item">Error searching. Check your network.</div>`;
+    }
+  }
+
+  // ===== Add to log
+  addBtn.addEventListener('click', ()=>{
+    if(!currentFood) return;
+    const qty = toNumber(qtyEl.value);
+    const unit = unitEl.value;
+    if(!(qty>0)) { alert('Enter a quantity greater than 0'); return; }
+    const calc = calcMacros(currentFood, qty, unit);
+    const meal = mealEl ? mealEl.value : 'Snack';
+    log.push({ id: crypto.randomUUID(), ts: Date.now(), name: currentFood.name, brand: currentFood.brand, qty, unit, meal, ...calc });
+    persist(); renderTable(); qtyEl.value='';
+  });
+  function gramsFrom(qty, unit, servingG){ if(unit==='g') return qty; if(unit==='oz') return qty*28.349523125; if(unit==='serving'){ if(servingG) return qty*servingG; return null;} return null; }
+  function calcMacros(food, qty, unit){
+    let kcal=0, protein=0, carbs=0, fat=0, fiber=0, sugar=0;
+    if(unit==='serving' && Object.values(food.perServ).some(v=>v!=null)){
+      const m = food.perServ; const mult = qty;
+      kcal=(m.kcal??0)*mult; protein=(m.protein??0)*mult; carbs=(m.carbs??0)*mult; fat=(m.fat??0)*mult; fiber=(m.fiber??0)*mult; sugar=(m.sugar??0)*mult;
+    } else {
+      const g = gramsFrom(qty, unit, food.serving_g);
+      if(g==null){ const factor = (unit==='serving')? qty : 0; const per = food.per100; kcal=(per.kcal??0)*factor; protein=(per.protein??0)*factor; carbs=(per.carb??per.carbs??0)*factor; fat=(per.fat??0)*factor; fiber=(per.fiber??0)*factor; sugar=(per.sugar??0)*factor; }
+      else { const per = food.per100; const ratio=g/100; kcal=(per.kcal??0)*ratio; protein=(per.protein??0)*ratio; carbs=(per.carbs??0)*ratio; fat=(per.fat??0)*ratio; fiber=(per.fiber??0)*ratio; sugar=(per.sugar??0)*ratio; }
+    }
+    return {kcal, protein, carbs, fat, fiber, sugar};
+  }
+
+  function persist(){ localStorage.setItem('macroLog', JSON.stringify(log)); }
+  function renderTable(){
+    const tbody = logBody;
+    tbody.innerHTML = '';
+    let tCal=0,tPro=0,tCarb=0,tFat=0,tFib=0,tSug=0;
+    const byMeal = {};
+    for(const item of log){
+      const meal = item.meal || 'Snack';
+      if(!byMeal[meal]) byMeal[meal] = {cal:0,pro:0,carb:0,fat:0,fib:0,sug:0};
+      tCal+=item.kcal||0; tPro+=item.protein||0; tCarb+=item.carbs||0; tFat+=item.fat||0; tFib+=item.fiber||0; tSug+=item.sugar||0;
+      byMeal[meal].cal += item.kcal||0; byMeal[meal].pro += item.protein||0; byMeal[meal].carb += item.carbs||0; byMeal[meal].fat += item.fat||0; byMeal[meal].fib += item.fiber||0; byMeal[meal].sug += item.sugar||0;
+      const tr=document.createElement('tr'); tr.innerHTML=`
+        <td><strong>${escapeHtml(item.name)}</strong> <span class="small muted">${escapeHtml(item.brand||'')}</span></td>
+        <td>${escapeHtml(meal)}</td>
+        <td>${fmt(item.qty)}</td><td>${escapeHtml(item.unit)}</td>
+        <td>${fmt(item.kcal)}</td><td>${fmt(item.protein)}</td><td>${fmt(item.carbs)}</td><td>${fmt(item.fat)}</td><td>${fmt(item.fiber)}</td><td>${fmt(item.sugar)}</td>
+        <td><button class="btn-secondary" data-act="edit">✎</button> <button class="btn-danger" data-act="del">✖</button></td>`;
+      tr.querySelector('[data-act="del"]').addEventListener('click', ()=>{ log=log.filter(x=>x!==item); persist(); renderTable(); renderGoalsUI(); });
+      tr.querySelector('[data-act="edit"]').addEventListener('click', ()=>{
+        const qty = prompt('New quantity:', item.qty); if(qty===null) return;
+        const unit = prompt('Unit (g, oz, serving):', item.unit); if(unit===null) return;
+        const mealNew = prompt('Meal (Breakfast/Lunch/Dinner/Snack):', item.meal||'Snack'); if(mealNew===null) return;
+        const qnum = Number(qty); if(!(qnum>0)) return alert('Invalid quantity');
+        item.qty=qnum; item.unit=unit; item.meal=mealNew; persist(); renderTable();
+      });
+      tbody.appendChild(tr);
+    }
+    totals.cal.textContent = fmt(tCal); totals.pro.textContent = fmt(tPro); totals.carb.textContent = fmt(tCarb); totals.fat.textContent = fmt(tFat); totals.fib.textContent = fmt(tFib); totals.sug.textContent = fmt(tSug);
+    // per-meal badges
+    const wrap = document.getElementById('mealSubtotals');
+    const order=['Breakfast','Lunch','Dinner','Snack'];
+    const parts = order.filter(k=>byMeal[k]).map(k=>{ const m=byMeal[k]; return `<span class="badge" style="margin-right:6px">${k}: ${fmt(m.cal)} kcal · P ${fmt(m.pro)}g · C ${fmt(m.carb)}g · F ${fmt(m.fat)}g</span>`; });
+    wrap.innerHTML = parts.join(' ');
+    renderGoalsUI(); updateGoalStatus();
+  }
+
+  // Export CSV
+  $('#exportCsv').addEventListener('click', ()=>{
+    const headers = ['timestamp','food','brand','meal','qty','unit','calories','protein_g','carbs_g','fat_g','fiber_g','sugar_g'];
+    const rows = log.map(i=>[ new Date(i.ts).toISOString(), i.name, i.brand||'', i.meal||'', i.qty, i.unit, fmt(i.kcal||0), fmt(i.protein||0), fmt(i.carbs||0), fmt(i.fat||0), fmt(i.fiber||0), fmt(i.sugar||0) ]);
+    const csv = [headers.join(','), *[','.join(['"'+str(v).replace('"','""')+'"' for v in r]) for r in rows]].join('\n');
+  });</script>
